@@ -1,39 +1,35 @@
-import functools
-import time
-import logging
-from typing import Callable, Any
+import json
+import base64
+from typing import Any, Dict, Optional
 
-# Logger setup for automation-tool-25
-logger = logging.getLogger('automation-tool-25')
+def encode_roblox_data(data: Any) -> str:
+    """Serializes Python objects for Roblox HTTP compatibility."""
+    try:
+        json_string = json.dumps(data)
+        return base64.b64encode(json_string.encode('utf-8')).decode('utf-8')
+    except (TypeError, ValueError) as e:
+        print(f"Data encoding failure: {e}")
+        return ""
 
-# Cache for roblox asset metadata to reduce network calls
-_metadata_cache = {}
+def decode_roblox_data(payload: str) -> Optional[Dict[str, Any]]:
+    """Deserializes base64 encoded JSON from Roblox endpoints."""
+    try:
+        decoded_bytes = base64.b64decode(payload)
+        return json.loads(decoded_bytes.decode('utf-8'))
+    except Exception as e:
+        print(f"Data decoding error: {e}")
+        return None
 
-def memoize_asset(func: Callable) -> Callable:
-    """Decorator to cache expensive roblox API responses."""
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        key = str(args) + str(kwargs)
-        if key in _metadata_cache:
-            return _metadata_cache[key]
-        result = func(*args, **kwargs)
-        _metadata_cache[key] = result
-        return result
-    return wrapper
+def validate_player_id(player_id: Any) -> bool:
+    """Checks if player ID format is valid integer string."""
+    try:
+        uid = int(player_id)
+        return uid > 0
+    except (ValueError, TypeError):
+        return False
 
-@memoize_asset
-def get_roblox_asset_data(asset_id: int) -> dict:
-    """Simulated network call to fetch asset details."""
-    # Simulating latency
-    time.sleep(0.5)
-    return {'id': asset_id, 'status': 'verified', 'timestamp': time.time()}
-
-def batch_process_ids(ids: list, chunk_size: int = 10) -> list:
-    """Generator to handle large batch processing efficiently."""
-    for i in range(0, len(ids), chunk_size):
-        yield ids[i:i + chunk_size]
-
-def clear_cache() -> None:
-    """Manual cache invalidation for memory management."""
-    _metadata_cache.clear()
-    logger.info('Cache cleared successfully')
+def format_roblox_endpoint(base_url: str, endpoint: str) -> str:
+    """Constructs robust URI strings for API calls."""
+    clean_base = base_url.rstrip('/')
+    clean_endpoint = endpoint.lstrip('/')
+    return f"{clean_base}/{clean_endpoint}"
