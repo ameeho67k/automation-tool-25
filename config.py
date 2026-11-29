@@ -1,32 +1,27 @@
-import json
 import os
-from typing import Any, Dict
+from pathlib import Path
+from typing import Dict, Any
 
-DEFAULT_CONFIG = {
-    "roblox_cookie": "",
-    "max_retries": 3,
+# Project settings for automation-tool-25
+BASE_DIR = Path(__file__).resolve().parent
+
+DEFAULT_CONFIG: Dict[str, Any] = {
+    "roblox_api_timeout": 30,
+    "retry_attempts": 3,
     "headless_mode": True,
-    "log_level": "INFO",
-    "proxy_url": None
+    "workspace_path": os.path.join(BASE_DIR, "workspace"),
+    "logs_path": os.path.join(BASE_DIR, "logs"),
 }
 
-def load_config(file_path: str = "config.json") -> Dict[str, Any]:
-    """Loads configuration from disk with fallback to defaults."""
-    config = DEFAULT_CONFIG.copy()
-    
-    if not os.path.exists(file_path):
-        return config
+def get_config_setting(key: str, default: Any = None) -> Any:
+    """Retrieve configuration settings with fallback defaults."""
+    return DEFAULT_CONFIG.get(key, default)
 
-    try:
-        with open(file_path, "r") as f:
-            user_data = json.load(f)
-            config.update(user_data)
-    except (json.JSONDecodeError, IOError) as e:
-        print(f"Config load error: {e}, using defaults")
-        
-    return config
+def setup_environment() -> None:
+    """Initialize necessary file structures for automation."""
+    for directory in [DEFAULT_CONFIG["workspace_path"], DEFAULT_CONFIG["logs_path"]]:
+        if not os.path.exists(directory):
+            os.makedirs(directory)
 
-def save_config(config: Dict[str, Any], file_path: str = "config.json") -> None:
-    """Persists current configuration to disk."""
-    with open(file_path, "w") as f:
-        json.dump(config, f, indent=4)
+if __name__ == "__main__":
+    setup_environment()
