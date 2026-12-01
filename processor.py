@@ -1,41 +1,40 @@
+import time
+import random
 import logging
-from typing import List, Dict, Any
+from typing import Callable, Any, Optional
 
-# Configure logging for automation operations
-logger = logging.getLogger('automation-tool-25')
+logger = logging.getLogger(__name__)
 
-class RobloxProcessor:
-    """Handles core automation logic for Roblox tasks."""
-    
-    def __init__(self, target_pid: int):
-        self.pid = target_pid
-        self.initialized = False
+def with_retry(func: Callable, retries: int = 3, delay: float = 1.0, backoff: float = 2.0) -> Any:
+    """
+    Executes a network-dependent function with exponential backoff.
+    Designed for roblox api rate limiting or connectivity spikes.
+    """
+    attempt = 0
+    current_delay = delay
 
-    def validate_environment(self) -> bool:
-        """Check if process is reachable."""
-        if self.pid <= 0:
-            logger.error("Invalid PID provided")
-            return False
-        self.initialized = True
-        return True
+    while attempt < retries:
+        try:
+            return func()
+        except (ConnectionError, TimeoutError) as e:
+            attempt += 1
+            if attempt >= retries:
+                logger.error(f"Max retries reached for operation. Last error: {e}")
+                raise
+            
+            sleep_time = current_delay + random.uniform(0, 0.1)
+            logger.warning(f"Retry {attempt}/{retries} after {sleep_time:.2f}s due to: {e}")
+            time.sleep(sleep_time)
+            current_delay *= backoff
+            
+    return None
 
-    def process_tasks(self, task_list: List[Dict[str, Any]]) -> List[bool]:
-        """Executes queued automation tasks sequentially."""
-        if not self.initialized:
-            return [False] * len(task_list)
+class RobloxDataProcessor:
+    def __init__(self, api_client: Any):
+        self.client = api_client
 
-        results = []
-        for task in task_list:
-            try:
-                # Logic placeholder for task execution
-                success = task.get('execute', False)
-                results.append(bool(success))
-            except Exception as e:
-                logger.warning(f"Task failure: {e}")
-                results.append(False)
-        return results
+    def fetch_user_data(self, user_id: int) -> dict:
+        return with_retry(lambda: self.client.get_user(user_id))
 
-    def cleanup_resources(self) -> None:
-        """Reset internal state and release handles."""
-        self.initialized = False
-        logger.info("System resources released successfully")
+    def submit_game_update(self, game_id: int, payload: dict) -> bool:
+        return with_retry(lambda: self.client.post_update(game_id, payload))
