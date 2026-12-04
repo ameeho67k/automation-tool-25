@@ -1,38 +1,34 @@
-import os
-import json
-import logging
-from typing import Any, Dict
+import functools
+import time
+from typing import Callable, Any
 
-# Configure logging for automation-tool-25
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger('roblox-automation')
+# Cache for roblox-specific API response throughput
+_response_cache = {}
 
-def load_json_config(filepath: str) -> Dict[str, Any]:
-    """Loads configuration from a JSON file."""
-    if not os.path.exists(filepath):
-        logger.error(f'Config file not found: {filepath}')
-        return {}
-    try:
-        with open(filepath, 'r') as f:
-            return json.load(f)
-    except json.JSONDecodeError as e:
-        logger.error(f'Failed to parse JSON: {e}')
-        return {}
+def memoize_with_expiry(ttl: int = 300):
+    """Decorator to cache function results for a set duration."""
+    def decorator(func: Callable):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            key = (func.__name__, args, frozenset(kwargs.items()))
+            now = time.time()
+            
+            if key in _response_cache:
+                result, timestamp = _response_cache[key]
+                if now - timestamp < ttl:
+                    return result
+            
+            result = func(*args, **kwargs)
+            _response_cache[key] = (result, now)
+            return result
+        return wrapper
+    return decorator
 
-def save_json_config(filepath: str, data: Dict[str, Any]) -> bool:
-    """Saves data to a JSON file."""
-    try:
-        with open(filepath, 'w') as f:
-            json.dump(data, f, indent=4)
-        return True
-    except Exception as e:
-        logger.error(f'Failed to save JSON: {e}')
-        return False
+def batch_process_entities(entities: list, batch_size: int = 50):
+    """Generator to yield chunks for optimized memory usage."""
+    for i in range(0, len(entities), batch_size):
+        yield entities[i:i + batch_size]
 
-def sanitize_roblox_path(path: str) -> str:
-    """Ensures path strings are system-compatible."""
-    return os.path.normpath(path).strip()
-
-def get_session_id(user_data: Dict[str, Any]) -> str:
-    """Extracts unique session identifier from user object."""
-    return user_data.get('session_id', 'unknown_session')
+def clear_cache():
+    """Manual memory management for stale API response data."""
+    _response_cache.clear()
