@@ -1,38 +1,26 @@
-from typing import Final, Dict, List
+import os
 
-# Roblox API connection settings
-ROBLOX_BASE_URL: Final[str] = "https://apis.roblox.com"
-AUTH_HEADER_NAME: Final[str] = "X-ROBLOX-SESSION-ID"
+# Roblox API endpoints and interaction constants
+BASE_URL = "https://roblox.com"
+API_VERSION = "v1"
 
-# Automation performance constraints
-MAX_RETRIES: Final[int] = 3
-REQUEST_TIMEOUT_SECONDS: Final[float] = 10.0
-POLLING_INTERVAL: Final[float] = 0.5
+# Timeout and connection configuration
+DEFAULT_TIMEOUT = 30
+MAX_RETRIES = 3
+RETRY_DELAY = 2
 
-# Supported asset categories for automation
-SUPPORTED_ASSET_TYPES: Final[List[str]] = [
-    "Model",
-    "Decal",
-    "Audio",
-    "MeshPart"
-]
+# Directory and file path definitions
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOG_DIR = os.path.join(BASE_DIR, "logs")
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 
-# Status codes for task processing
-STATUS_MAP: Final[Dict[int, str]] = {
-    200: "SUCCESS",
-    401: "UNAUTHORIZED",
-    403: "FORBIDDEN",
-    429: "RATE_LIMITED",
-    500: "INTERNAL_SERVER_ERROR"
+# Automation control limits
+MAX_CONCURRENT_TASKS = 5
+POLLING_INTERVAL = 0.5
+
+# Roblox specific headers for requests
+HEADERS = {
+    "User-Agent": "AutomationTool25/1.0",
+    "Content-Type": "application/json",
+    "Accept": "application/json"
 }
-
-def get_timeout_buffer(multiplier: float = 1.0) -> float:
-    """Calculates total request timeout with an optional multiplier.
-
-    Args:
-        multiplier: A float to adjust base timeout duration.
-
-    Returns:
-        The calculated timeout value as a float.
-    """
-    return REQUEST_TIMEOUT_SECONDS * multiplier
