@@ -1,26 +1,29 @@
-import time
 import functools
-import logging
-from typing import Callable, Any
+from typing import Any, Callable, Dict
 
-logger = logging.getLogger('automation-tool-25')
+# Cache for roblox asset validation results
+_validation_cache: Dict[str, bool] = {}
 
-def retry_on_failure(retries: int = 3, delay: float = 1.5) -> Callable:
-    """Decorator to retry network functions on exception."""
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
-            last_exception = None
-            for attempt in range(retries):
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    last_exception = e
-                    logger.warning(f"Attempt {attempt + 1} failed for {func.__name__}: {e}")
-                    if attempt < retries - 1:
-                        time.sleep(delay)
-            
-            logger.error(f"Final attempt failed for {func.__name__} after {retries} retries")
-            raise last_exception
-        return wrapper
-    return decorator
+def memoize_validation(func: Callable) -> Callable:
+    """Decorator to cache expensive validation checks."""
+    @functools.wraps(func)
+    def wrapper(asset_id: str, *args, **kwargs) -> bool:
+        if asset_id not in _validation_cache:
+            _validation_cache[asset_id] = func(asset_id, *args, **kwargs)
+        return _validation_cache[asset_id]
+    return wrapper
+
+@memoize_validation
+def is_valid_asset_id(asset_id: str) -> bool:
+    """Validate numeric format for Roblox asset strings."""
+    if not isinstance(asset_id, str):
+        return False
+    return asset_id.isdigit() and len(asset_id) >= 8
+
+def batch_validate_assets(asset_list: list[str]) -> list[str]:
+    """Filters list using memoized validator for speed."""
+    return [aid for aid in asset_list if is_valid_asset_id(aid)]
+
+def clear_cache() -> None:
+    """Manual memory management for validation cache."""
+    _validation_cache.clear()
