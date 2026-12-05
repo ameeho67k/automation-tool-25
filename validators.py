@@ -1,29 +1,37 @@
-import functools
-from typing import Any, Callable, Dict
+import logging
 
-# Cache for roblox asset validation results
-_validation_cache: Dict[str, bool] = {}
+# Configure logger for automation-tool-25
+logger = logging.getLogger('automation-tool-25')
 
-def memoize_validation(func: Callable) -> Callable:
-    """Decorator to cache expensive validation checks."""
-    @functools.wraps(func)
-    def wrapper(asset_id: str, *args, **kwargs) -> bool:
-        if asset_id not in _validation_cache:
-            _validation_cache[asset_id] = func(asset_id, *args, **kwargs)
-        return _validation_cache[asset_id]
-    return wrapper
-
-@memoize_validation
-def is_valid_asset_id(asset_id: str) -> bool:
-    """Validate numeric format for Roblox asset strings."""
-    if not isinstance(asset_id, str):
+def validate_input(data: dict) -> bool:
+    """Validates dictionary input for Roblox automation sequences."""
+    required_fields = ['user_id', 'action_type', 'duration']
+    
+    # Verify all mandatory keys exist
+    if not all(field in data for field in required_fields):
+        logger.error(f"missing required keys in payload: {data.keys()}")
         return False
-    return asset_id.isdigit() and len(asset_id) >= 8
 
-def batch_validate_assets(asset_list: list[str]) -> list[str]:
-    """Filters list using memoized validator for speed."""
-    return [aid for aid in asset_list if is_valid_asset_id(aid)]
+    # Type validation for roblox specific constraints
+    if not isinstance(data['user_id'], int) or data['user_id'] <= 0:
+        logger.error(f"invalid user_id format: {data['user_id']}")
+        return False
 
-def clear_cache() -> None:
-    """Manual memory management for validation cache."""
-    _validation_cache.clear()
+    if data['action_type'] not in ['click', 'move', 'teleport']:
+        logger.error(f"unsupported action type: {data['action_type']}")
+        return False
+
+    if not isinstance(data['duration'], (int, float)) or data['duration'] < 0:
+        logger.error(f"negative or non-numeric duration: {data['duration']}")
+        return False
+
+    return True
+
+def process_loop(queue):
+    """Main loop integration with input validation"""
+    for entry in queue:
+        if validate_input(entry):
+            # Proceed with automated roblox operation
+            logger.info(f"executing {entry['action_type']} for user {entry['user_id']}")
+        else:
+            logger.warning("skipping malformed input packet")
